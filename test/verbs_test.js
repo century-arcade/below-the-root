@@ -14,7 +14,6 @@ for (const lamp of [false, true]) {
     const { data, pomma } = await talkFixture();
     const s = questState(data, lamp ? data.characters[0] : pomma);
     if (lamp) {
-      s.player.col = 23;
       const o = give(s, CLASS.HONEYLAMP);
       s.lamp = { object: o.object, fuel: 10 };
     } else {
@@ -33,6 +32,83 @@ for (const lamp of [false, true]) {
     assert.equal(s.verbUnread, true);
     assert.ok(lines(s).every(line => !line));
   });
+}
+
+for (const facing of [1, -1]) {
+  test(`DROP beside Genaa's home ladder places both halves toward the ${facing === 1 ? 'right' : 'left'}`, async () => {
+    const { run, data } = await talkFixture();
+    const s = questState(data, data.characters.find(c => c.name === 'Genaa'));
+    const shuba = s.objects.find(o => o.room === s.nidPlace.room && o.class === CLASS.SHUBA);
+    shuba.carried = true;
+    place(s, s.nidPlace.room, 17, 16, facing);
+    run(s, [...menu('DROP'), ...page(0)]);
+    const col = facing === 1 ? 17 : 16;
+    assert.equal(shuba.carried, false);
+    assert.equal(shuba.exists, true);
+    assert.deepEqual([shuba.room, shuba.col, shuba.row], [s.nidPlace.room, col, 16]);
+    assert.deepEqual([...s.screen.slice(16 * 40 + col, 16 * 40 + col + 2)], shuba.chars);
+    assert.equal(weightCarried(s), 0);
+    s.player.col = col;
+    assert.equal(run(s, menu('TAKE'))[0], 'YOU FIND A SHUBA');
+    assert.equal(shuba.carried, true);
+  });
+
+  for (const occupied of [false, true]) {
+    test(`DROP facing ${facing} ${occupied ? 'refuses an occupied' : 'uses a free'} home shelf`, async () => {
+      const { run, data } = await talkFixture();
+      const s = questState(data, data.characters.find(c => c.name === 'Genaa'));
+      const shuba = give(s, CLASS.SHUBA);
+      place(s, s.nidPlace.room, 12, 9, facing);
+      if (occupied) s.screen[7 * 40 + 12 + facing] = 237;
+      if (occupied) {
+        assert.equal(run(s, menu('DROP'))[0], 'NOT HERE');
+        assert.equal(shuba.carried, true);
+      } else {
+        run(s, [...menu('DROP'), ...page(0)]);
+        assert.equal(shuba.carried, false);
+        assert.deepEqual([shuba.col, shuba.row], [facing === 1 ? 12 : 11, 7]);
+      }
+    });
+  }
+}
+
+for (const indoors of [false, true]) {
+  test(`DROP ${indoors ? 'refuses another home indoors' : 'allows ground outdoors away from home'}`, async () => {
+    const { run, data, pomma } = await talkFixture();
+    const s = questState(data, pomma);
+    const shuba = give(s, CLASS.SHUBA);
+    place(s, 44, 17, 16);
+    s.player.indoors = indoors;
+    if (indoors) {
+      assert.equal(run(s, menu('DROP'))[0], 'NOT HERE');
+      assert.equal(shuba.carried, true);
+    } else {
+      run(s, [...menu('DROP'), ...page(0)]);
+      assert.equal(shuba.carried, false);
+      assert.deepEqual([shuba.room, shuba.col, shuba.row], [44, 17, 16]);
+    }
+  });
+}
+
+for (const [where, dc, dr, codes] of [
+  ['below', 0, 1, [0, 181, 223, 224, 237]],
+  ['ahead', 1, 0, [7, 8, 28, 82, 117, 223, 224, 237]],
+  ['under the player', 0, 0, [237]],
+]) {
+  for (const code of codes) {
+    test(`DROP refuses tile ${code} ${where}`, async () => {
+      const { run, data } = await talkFixture();
+      const s = questState(data, data.characters.find(c => c.name === 'Genaa'));
+      const shuba = give(s, CLASS.SHUBA);
+      place(s, s.nidPlace.room, 17, 16);
+      s.player.crawling = true;
+      s.screen[(16 + dr) * 40 + 17 + dc] = code;
+      const screen = s.screen.slice();
+      assert.equal(run(s, menu('DROP'))[0], 'NOT HERE');
+      assert.equal(shuba.carried, true);
+      assert.deepEqual(s.screen, screen);
+    });
+  }
 }
 
 test('STATUS shows play time and completion above the stats', async () => {
