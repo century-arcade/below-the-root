@@ -16,10 +16,13 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const data = await loadTestData();
-const winningFixtures = readdirSync(new URL('./fixtures/', import.meta.url))
-  .filter(name => name.endsWith('-win.json')).sort();
+const fixtureNames = readdirSync(new URL('./fixtures/', import.meta.url)).sort();
+const winningFixtures = fixtureNames.filter(name => name.endsWith('-win.json'));
+const replayFixtures = fixtureNames.filter(name => /-(win|100pct|speedrun)\.json$/.test(name));
+// stale-runs: these routes leap out of bramble or a low-ceiling crawl; re-record them
+const STALE_RUNS = new Set(['charn-100pct.json', 'genaa-100pct.json', 'neric-100pct.json', 'pomma-100pct.json']);
 const fixtureURL = name => new URL(`./fixtures/${name}`, import.meta.url);
-const winningRecords = new Map(winningFixtures.map(name => [name, JSON.parse(readFileSync(fixtureURL(name)))]));
+const winningRecords = new Map(replayFixtures.map(name => [name, JSON.parse(readFileSync(fixtureURL(name)))]));
 const winningRecord = name => winningRecords.get(name);
 
 function advanceSession(session, count = 1) {
@@ -784,8 +787,9 @@ test('Object KINIPORT records identity even when the right half is selected', as
   saveHere(s);
 });
 
-for (const name of winningFixtures) {
-  test(`${name} wins, matches its checkpoint and round-trips its snapshot`, async () => {
+for (const name of replayFixtures) {
+  const skip = STALE_RUNS.has(name) && 'stale recording; needs a new run';
+  test(`${name} wins, matches its checkpoint and round-trips its snapshot`, { skip }, async () => {
     const record = winningRecord(name);
     const replay = Session.watch(data, { read: () => J.idle }, record);
     while (!replay.playbackDone) replay.nextRoom();

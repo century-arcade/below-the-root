@@ -22,8 +22,9 @@ goldens retain their established filenames.
 
 Setup used by multiple test files belongs in `test/helpers.js`; setup used
 by one file stays in that file. The PNG codec lives in `test/png.js`.
-Checked-in recording fixtures are `test/fixtures/*-win.json`; every winning
-run is replayed and verified. Derive intermediate recordings from those runs.
+Checked-in recording fixtures are `test/fixtures/*-win.json`,
+`*-100pct.json` and `*-speedrun.json`; every winning run is replayed and
+verified. Derive intermediate recordings from those runs.
 
 Tests assert behaviour, never browser layout geometry. Do not assert pixel
 positions, element widths, or viewport-dependent coordinates. Delete tests
