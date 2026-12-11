@@ -215,6 +215,7 @@ function leap(state) {
   sfx(state, SFX.leap);
   spend(state, 5);
   p.hover = p.stamina >= 30 ? 3 : p.stamina >= 20 ? 2 : 1;
+  return afterMove(state, true);
 }
 
 function leapStep(state, s) {
